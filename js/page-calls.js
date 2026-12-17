@@ -59,7 +59,7 @@ async function renderCalls(opts){
           <td>${escapeHtml(r.agent||'—')}</td>
           <td class="clip">${escapeHtml(r.campaign||'—')}</td>
           <td><span class="outcome ${isConnect(r.disposition)?'ok':'no'}">${escapeHtml(r.disposition||'—')}</span>${(r.flags||[]).map(f=>` <span class="flag-dot f-${f}" title="${FLAG_NAMES[f]||f}"></span>`).join('')}</td>
-          <td class="num nowrap">${r.talkSec?r.talkSec+'s':'—'}</td>
+          <td class="num nowrap">${r.talkSec?r.talkSec+'s':'—'}${recUrl(r)?' <span class="rec-dot" title="Recording available">▶</span>':''}</td>
           <td class="said">${said?escapeHtml(said):'<span class="muted">—</span>'}</td>
         </tr>`; }).join('')}
       </tbody></table></div>
@@ -76,6 +76,8 @@ async function renderCalls(opts){
   draw();
 }
 
+function rawGet(r,key){ return (r.raw||{})[key]||''; }
+function recUrl(r){ const u=rawGet(r,'Recording_URL'); return /^https:\/\//i.test(u)?u:''; }
 // Everything about one call, in a side panel
 function openCallDetail(r){
   if(!r) return;
@@ -96,6 +98,8 @@ function openCallDetail(r){
         ${kv('Section', escapeHtml(campaignTypeOf(r.lob).label))}
         ${kv('Flags', (r.flags||[]).length? r.flags.map(f=>`<span class="flag-chip flag-${f==='short_connect'?'short':f==='misconduct'?'misconduct':f==='callback'?'callback':f==='hot_convert'?'hot':'form'}">${FLAG_NAMES[f]||f}</span>`).join(' ') : '—')}
       </div>
+      ${recUrl(r)?`<a class="rec-btn" href="${escapeHtml(recUrl(r))}" target="_blank" rel="noopener">▶ Listen to the call recording</a>`:''}
+      ${rawGet(r,'Scheduled_Callback_Time (IST)')?`<div class="cb-note">📅 Callback scheduled for <b>${escapeHtml(rawGet(r,'Scheduled_Callback_Time (IST)'))}</b></div>`:''}
       <h4>Agent's notes</h4>
       <div class="notes-box">${r.notes?escapeHtml(r.notes):'<span class="muted">No notes</span>'}</div>
       ${answers.length?`<h4>What the customer said</h4><div class="qa-list">${answers.map(([q,a])=>`<div class="qa"><span>${escapeHtml(q)}</span><b>${escapeHtml(a)}</b></div>`).join('')}</div>`:''}

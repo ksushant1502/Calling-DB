@@ -27,7 +27,7 @@ const SECTIONS = [
   {id:'acquisition', label:'Acquisition', title:'New User Acquisition', types:['acquisition'], color:'#2f6bff',
    desc:'Enterprise lead calling — Zomato, Blinkit, Swiggy and Instamart riders.'},
   {id:'retention',   label:'Retention',   title:'Retention', types:['retention'], color:'#00a3a3',
-   desc:'Retention queues — soft churn, extension, payment failure and win-back.'},
+   desc:'Retention queues and churn / win-back campaigns — soft churn, extension, payment failure, recall and offers.'},
   {id:'surveys',     label:'Surveys',     title:'Surveys', types:['survey','ncrchurn'], color:'#8a4fd8',
    desc:'Customer feedback calling and the NCR Festival Churn Survey. Survey calls are not counted as conversions.'},
   {id:'city',        label:'City',        title:'City Calling', types:['city'], color:'#c97a00',

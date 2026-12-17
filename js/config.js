@@ -6,6 +6,12 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // Set to true once the website is finished and logins are set up (see README, "Turning login on").
 // Only the latest 30 days are kept: supabase_keep_30_days.sql deletes older data every night (e.g. on 25 Nov it keeps 25 Oct – 25 Nov).
 const KEEP_DAYS = 31;
+// Dialer columns NOT kept in the full-row copy (technical IDs / repeated timestamps — nobody reads them). Lower-case.
+// Remove a name from this list to start keeping that column.
+const RAW_SKIP_COLUMNS = new Set(['telephony_call_sid','call_log_id','agent_id','agent_dial_mode','agent_first_name','agent_last_name',
+  'agent_dialled_from','campaign_created_time (ist)','call_priority','vn','call_descriptor','overall_status','agent_answer_delay',
+  'call_append_time (ist)','call_assigned_time (ist)','ring_end_time (ist)','talk_end_time (ist)','telephony_call_ended (ist)','call_disposed_time (ist)',
+  'customer_ph_number','notes']);   // phone and notes are saved in their own columns already
 const REQUIRE_LOGIN = false;   // no login for now (single user). To add login later: run supabase_login_full_details.sql and set this to true
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -27,7 +33,7 @@ function campaignTypeOf(lob){ return (CAMPAIGN_TYPES.find(t=>t.lobs.includes(lob
 // While this list is empty, every agent is shown.
 const CORE_CALLERS = [];
 const LOB_CLASS = {Incoming:'type-other',Enterprise:'type-ent',Retention:'type-ret',Instamart:'type-im',YBP:'type-ybp',Experience:'type-exp','NCR Churn Survey':'type-exp',CityOps:'type-other',Other:'type-other'};
-const CITIES = ['Bangalore','Mumbai','NCR'];
+const CITIES = ['Bangalore','Mumbai','NCR','Chennai'];
 const MISCONDUCT_KEYWORDS = ['abuse','abusive','threat','rude','misbehav','swear','harass','shout','argu'];
 const CALLBACK_KEYWORDS = ['callback','call back','follow up','followup'];
 const HOT_KEYWORDS = ['interested','intrested','converted','hot lead','ready to buy','wants to','will purchase','hot convert'];
@@ -68,7 +74,8 @@ const INCOMING_CALLERS = {
 const INCOMING_CAMPAIGN = 'Incoming Calls';
 function isRsaAgent(name){ return RSA_AGENTS.has(String(name||'').trim().toLowerCase()); }
 // Any call handled as RSA (disposition or form mentions RSA) is dropped, even on a normal campaign.
-function isRsaRow(row){ return /rsa/i.test(String(row['Disposition']||'')) || /rsa/i.test(String(row['Form_Header']||'')); }
+// Only the word "RSA" counts, in the disposition or the form NAME (e.g. "RSA Form") — a survey that merely ASKS about RSA is kept.
+function isRsaRow(row){ return /\brsa\b/i.test(String(row['Disposition']||'')) || /\brsa\b/i.test(String(row['Form_Name']||'')); }
 // These names are only excluded from the CAMPAIGN report; in the QUEUE report they are the Retention queues and are kept.
 function isExcludedCampaign(name, source){
   const n=String(name||'').trim();
@@ -122,8 +129,27 @@ const CAMPAIGN_MAP = {
   "Instamart No vehicle Eligible Leads": ["Instamart",""],
   "Retention Pending": ["Retention",""],
   "D2 Extension Latest": ["Retention",""],
+  // ---- added Dec 2026 (from the 1–5 Dec campaign report) ----
+  "Churn Calling NCR OVERALL": ["Retention","NCR"],
+  "BLR Churn Users Recall campaign": ["Retention","Bangalore"],
+  "50 Percent offer DelNCR": ["Retention","NCR"],
+  "BLR softchrun CBD HEBBAL ECITY": ["Retention","Bangalore"],
+  "WA chrun users NV Offer Campaign": ["Retention",null],
+  "PN chrun users NV Offer Campaign": ["Retention",null],
+  "Chennai Launch Offer Campaign": ["Enterprise","Chennai"],
+  "Chennai Launch Offer Campaign Not Connected": ["Enterprise","Chennai"],
+  "Facebook Leads Campaign Automated": ["Enterprise",null],
+  "Unconverted Customer Enquiry": ["Enterprise",""],
+  "Fresh Desk Manual Campaign 04112026": ["Enterprise",""],
+  "Delivery Partner Instagram08102026": ["Enterprise",""],
+  "PN new users NV Offer Campaign": ["Enterprise",null],
+  "BOM pending users automated": ["CityOps","Mumbai"],
+  "D3 New Users Survey Calling": ["Experience",""],
 };
-const CITY_CODE = {BLR:'Bangalore',DEL:'NCR',GGN:'NCR',NOI:'NCR',HYD:'Hyderabad',BOM:'Mumbai',CCU:'Kolkata'};
+// same names with spaces/case ignored, so "Churn Calling NCR  OVERALL" (two spaces) still matches
+const normCamp = s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+const CAMPAIGN_MAP_NORM = Object.fromEntries(Object.entries(CAMPAIGN_MAP).map(([k,v])=>[normCamp(k),v]));
+const CITY_CODE = {BLR:'Bangalore',DEL:'NCR',GGN:'NCR',NOI:'NCR',HYD:'Hyderabad',BOM:'Mumbai',CCU:'Kolkata',MAA:'Chennai',CHE:'Chennai',PNQ:'Pune',PUN:'Pune'};
 
 // Two kinds of dialer report. Enterprise / Survey / City calls are made through CAMPAIGNS ("calls");
 // Retention calls are made through QUEUES ("queue"). Each kind is stored in its own tables so a queue
@@ -165,7 +191,7 @@ function canonCampaign(name){
   return m ? m.name : name;
 }
 function lookupLobCity(campaign, customField1){
-  let e = CAMPAIGN_MAP[campaign];
+  let e = CAMPAIGN_MAP[campaign] || CAMPAIGN_MAP_NORM[normCamp(campaign)];
   if(!e){ const m = CAMPAIGN_MERGE.find(x=>x.match.test(String(campaign||''))); if(m) e = [m.lob, m.city||'']; }   // new months of a merged campaign need no config change
   if(!e){ const r = LOB_RULES.find(x=>x.match.test(String(campaign||''))); if(r) e = [r.lob, r.city||'']; }
   if(!e) return null;

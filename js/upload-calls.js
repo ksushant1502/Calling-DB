@@ -186,7 +186,8 @@ function processRows(rows, map, defaultLob, defaultCity, source){
     const fh = String(row['Form_Header']||'').trim(), fd = String(row['Form_Data']||'').trim();
     if(fh && fd){ const hs=fh.split(',').map(s=>s.trim()), ds=fd.split(',').map(s=>s.trim()); for(let i=0;i<Math.min(hs.length,ds.length);i++) if(ds[i]!=='') form[hs[i]]=ds[i]; }
     map.formcols.forEach(fc=>{ const v=row[fc]; if(v!==undefined && v!==null && String(v).trim()!=='') form[fc]=String(v).trim(); });
-    if(source==='calls' && lob==='Retention'){ skippedRetention++; return; }   // Retention comes only from the separate Retention report
+    // Retention QUEUES come only from the separate Retention report; churn / win-back CAMPAIGNS in this file are counted in Retention
+    if(source==='calls' && lob==='Retention' && QUEUE_NAMES.has(campaign)){ skippedRetention++; return; }
     const connected = isConnect(disp);
 
     totalDials++; if(connected) totalConnects++;
@@ -314,7 +315,7 @@ function showPreview(daySummaries){
   }));
   const typeBlock = `<div class="hint">What is in this file (by section):</div>
     <table style="margin-bottom:10px;"><thead><tr><th>Section</th><th>Dials</th><th>Connects</th></tr></thead><tbody>${Object.values(byTypeAgg).sort((a,b)=>b.dials-a.dials).map(x=>`<tr><td>${escapeHtml(x.label)}</td><td>${x.dials.toLocaleString()}</td><td>${x.connects.toLocaleString()}</td></tr>`).join('')}</tbody></table>
-    ${skippedRetention?`<div class="hint">${skippedRetention.toLocaleString()} Retention row(s) were skipped — Retention is taken only from the separate Retention report.</div>`:''}`;
+    ${skippedRetention?`<div class="hint">${skippedRetention.toLocaleString()} row(s) of Retention queues were skipped — queues are taken only from the separate Retention report.</div>`:''}`;
 
   const summaryBlock = multi
     ? `<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">

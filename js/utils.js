@@ -57,8 +57,17 @@ function phoneKey(phone){
   return d.length>=7 ? sha256Hex(PHONE_KEY_SALT+':'+d).slice(0,16) : '';
 }
 
-// every non-empty column of an uploaded CSV row, exactly as it was in the file (very long cells are cut at 4,000 characters)
+// every useful column of an uploaded CSV row, exactly as it was in the file.
+// Left out (to fit Supabase's free 500 MB): empty cells, placeholder values like "null"/"NaT"/"Not Applicable",
+// and purely technical dialer columns (internal IDs and repeated timestamps) — see RAW_SKIP_COLUMNS in config.js.
+const RAW_EMPTY = new Set(['null','nat','none','not applicable','n/a','-']);
 function rawRow(row){
-  const o={}; Object.entries(row||{}).forEach(([k,v])=>{ if(k==null||k==='') return; const t=String(v==null?'':v).trim(); if(t!=='') o[String(k).trim()]=t.length>4000?t.slice(0,4000)+'…':t; });
+  const o={};
+  Object.entries(row||{}).forEach(([k,v])=>{
+    if(k==null||k==='') return;
+    const key=String(k).trim(); if(RAW_SKIP_COLUMNS.has(key.toLowerCase())) return;
+    const t=String(v==null?'':v).trim(); if(t===''||RAW_EMPTY.has(t.toLowerCase())) return;
+    o[key]=t.length>4000?t.slice(0,4000)+'…':t;
+  });
   return o;
 }
