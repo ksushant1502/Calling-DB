@@ -118,7 +118,7 @@ async function renderSectionSummary(sec, types, body){
 
   // 3 · campaigns
   const maxD = Math.max(1, ...S.list.map(c=>c.dials));
-  html += `<div class="card"><div class="card-head"><h2>${sec.id==='retention'?'Queues':'Campaigns'} <span class="count">${S.list.length}</span></h2><span class="card-note">Click a row to open its insights</span></div>
+  html += `<div class="card"><div class="card-head"><h2>${sec.id==='retention'?'Queues &amp; campaigns':'Campaigns'} <span class="count">${S.list.length}</span></h2><span class="card-note">Click a row to open its insights</span></div>
     <div class="table-scroll"><table class="tbl"><thead><tr><th>${sec.id==='retention'?'Queue / campaign':'Campaign'}</th><th class="num">Dials</th><th class="num">Connected</th><th>Connect rate</th>${P?'<th class="num">vs before</th>':''}${showConv?'<th class="num">Conversions</th><th class="num">Per 100 connects</th>':''}</tr></thead><tbody>
     ${S.list.map(c=>{
       const pc = P && P.camps[c.name]; const prevRate = pc && pc.dials ? pc.connects/pc.dials*100 : null;

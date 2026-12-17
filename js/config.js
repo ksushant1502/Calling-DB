@@ -69,8 +69,17 @@ const RSA_AGENTS = new Set(['nishi.m','devraj','joy deb','muskan','rajkamal','mu
 const INCOMING_CALLERS = {
   'biswajite':'Bangalore','maghnath':'Bangalore','dhananjai':'Bangalore',   // BLR line  8047169730
   'naved':'Mumbai','sahil':'Mumbai',                                         // BOM line  8047169765
-  'pawan':'NCR','ankitsingh':'NCR','rajni':'NCR'                             // DEL-NCR   8047169768
+  'pawan':'NCR','ankitsingh':'NCR','rajni':'NCR',                            // DEL-NCR   8047169768
+  'aparna':'VN'                                                              // answers every line — city taken from the line number (VN)
 };
+// City of each incoming line (last 10 digits of the VN column). Lines not listed here get no city.
+const INCOMING_LINES = {'8047169730':'Bangalore', '8047169765':'Mumbai', '8047169768':'NCR'};
+function incomingCity(agentKey, row){
+  const c = INCOMING_CALLERS[agentKey];
+  if(c!=='VN') return c;
+  const vn = String(row['VN']||'').replace(/\D/g,'').slice(-10);
+  return INCOMING_LINES[vn] || '';
+}
 const INCOMING_CAMPAIGN = 'Incoming Calls';
 function isRsaAgent(name){ return RSA_AGENTS.has(String(name||'').trim().toLowerCase()); }
 // Any call handled as RSA (disposition or form mentions RSA) is dropped, even on a normal campaign.

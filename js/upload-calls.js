@@ -176,7 +176,7 @@ function processRows(rows, map, defaultLob, defaultCity, source){
     const talkSec = map.talktime ? parseTalkTime(row[map.talktime]) : 0;
     const phone = map.phone ? String(row[map.phone]||'').trim() : '';
     const notes = map.notes ? String(row[map.notes]||'').trim() : '';
-    const known = isIncomingCampaign ? {lob:'Incoming', city:INCOMING_CALLERS[rawAgent]} : lookupLobCity(campaign, row['Custom_Field_1']);
+    const known = isIncomingCampaign ? {lob:'Incoming', city:incomingCity(rawAgent,row)} : lookupLobCity(campaign, row['Custom_Field_1']);
     if(!known) unmappedCampaigns.add(campaign);
     // priority: per-row LOB/City column  >  known campaign map  >  upload-screen default
     const lob = map.lobcol && row[map.lobcol] ? String(row[map.lobcol]).trim() : (known ? known.lob : (defaultLob||'Other'));
