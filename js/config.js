@@ -17,7 +17,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ===================== CONSTANTS =====================
 const NON_CONNECT = ['call not connected','not applicable','call drop','answering machine','agent-nc','customer-nc','dnd-failure','no-disp','agent-cancelled','switched off','invalid number','wrong number','test call','telephony-failure','missed'];
-const LOBS = ['Enterprise','Retention','Instamart','YBP','Experience','NCR Churn Survey','CityOps','Incoming','Other'];
+const LOBS = ['Enterprise','Retention','Instamart','YBP','Experience','NCR Churn Survey','CityOps','Incoming','RSA','Other'];
 // The campaign types shown across the dashboard (in this order). Each LOB belongs to exactly one type.
 const CAMPAIGN_TYPES = [
   {id:'acquisition', label:'New User Acquisition', lobs:['Enterprise','Instamart'], color:'#2f6bff'},
@@ -26,13 +26,14 @@ const CAMPAIGN_TYPES = [
   {id:'ncrchurn',    label:'NCR Festival Churn Survey', lobs:['NCR Churn Survey'], color:'#a77be6'},
   {id:'city',        label:'City Calling',         lobs:['CityOps'],                color:'#c97a00'},
   {id:'incoming',    label:'Incoming Customer Calls', lobs:['Incoming'],        color:'#d4497a'},
+  {id:'rsa',         label:'RSA Desk',             lobs:['RSA'],                    color:'#6f8a1f'},
   {id:'other',       label:'Other',                lobs:['Other'],                  color:'#7a8499'},
 ];
 function campaignTypeOf(lob){ return (CAMPAIGN_TYPES.find(t=>t.lobs.includes(lob)) || CAMPAIGN_TYPES[CAMPAIGN_TYPES.length-1]); }
 // The 24 core callers (new user acquisition + survey + retention). Paste their display names here, e.g. ['Anjali Maury','Divya Mishra', ...].
 // While this list is empty, every agent is shown.
 const CORE_CALLERS = [];
-const LOB_CLASS = {Incoming:'type-other',Enterprise:'type-ent',Retention:'type-ret',Instamart:'type-im',YBP:'type-ybp',Experience:'type-exp','NCR Churn Survey':'type-exp',CityOps:'type-other',Other:'type-other'};
+const LOB_CLASS = {Incoming:'type-other',Enterprise:'type-ent',Retention:'type-ret',Instamart:'type-im',YBP:'type-ybp',Experience:'type-exp','NCR Churn Survey':'type-exp',CityOps:'type-other',RSA:'type-other',Other:'type-other'};
 const CITIES = ['Bangalore','Mumbai','NCR','Chennai'];
 const MISCONDUCT_KEYWORDS = ['abuse','abusive','threat','rude','misbehav','swear','harass','shout','argu'];
 const CALLBACK_KEYWORDS = ['callback','call back','follow up','followup'];
@@ -74,6 +75,7 @@ const INCOMING_CALLERS = {
 };
 // City of each incoming line (last 10 digits of the VN column). Lines not listed here get no city.
 const INCOMING_LINES = {'8047169730':'Bangalore', '8047169765':'Mumbai', '8047169768':'NCR'};
+function incomingLineCity(row){ const vn=String(row['VN']||'').replace(/\D/g,'').slice(-10); return INCOMING_LINES[vn]||''; }
 function incomingCity(agentKey, row){
   const c = INCOMING_CALLERS[agentKey];
   if(c!=='VN') return c;
@@ -154,6 +156,7 @@ const CAMPAIGN_MAP = {
   "PN new users NV Offer Campaign": ["Enterprise",null],
   "BOM pending users automated": ["CityOps","Mumbai"],
   "D3 New Users Survey Calling": ["Experience",""],
+  "B2B BLR": ["Other",""],
 };
 // same names with spaces/case ignored, so "Churn Calling NCR  OVERALL" (two spaces) still matches
 const normCamp = s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();

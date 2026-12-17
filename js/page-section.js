@@ -152,12 +152,12 @@ async function renderSectionSummary(sec, types, body){
 // ---- Agents page (all sections, with a section filter) ----
 async function renderAgentsPage(){
   const app=document.getElementById('app');
-  const chips = `<div class="chips">${[['all','All sections'],...SECTIONS.map(s=>[s.id,s.label])].map(([v,l])=>`<button class="chip ${agentsPick===v?'active':''}" data-ap="${v}">${l}</button>`).join('')}</div>`;
+  const chips = `<div class="chips">${[['all','Telecalling team'],...SECTIONS.map(s=>[s.id,s.label])].map(([v,l])=>`<button class="chip ${agentsPick===v?'active':''}" data-ap="${v}">${l}</button>`).join('')}</div>`;
   app.innerHTML = pageHead('Agents', 'Every caller in one table. Click a column title to sort.', null, chips) + `<div id="agBody"></div>`;
   app.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>{ agentsPick=b.getAttribute('data-ap'); renderAgentsPage(); });
   const body=document.getElementById('agBody');
   if(!dayDocs.length){ body.innerHTML=emptyRange(); return; }
-  await renderAgents({container:body, types: agentsPick==='all' ? CAMPAIGN_TYPES.map(t=>t.id) : sectionById(agentsPick).types});
+  await renderAgents({container:body, types: agentsPick==='all' ? TEAM_TYPES : sectionById(agentsPick).types});
 }
 
 // ---- Flags page (opened from Home's "needs attention") ----

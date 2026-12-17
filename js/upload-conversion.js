@@ -82,18 +82,18 @@ function processConvRows(rows, map){
   const kept=[]; let total=0;
   const skipped={notConnected:0, noPayment:0, surveyOnly:0};
   rows.forEach(row=>{
-    // Rule 1: conversion flag must be 1
-    const flagVal = String(row[map.flag]||'').trim().toLowerCase();
-    if(!(flagVal==='1'||flagVal==='true'||flagVal==='yes')) return;
-    // Rule 2: the call must be a connected call (by disposition)
-    if(!isConnect(row[map.disp])){ skipped.notConnected++; return; }
-    // Rule 3: payment date AND payment time must both be present
-    if(!String(row[map.paydate]||'').trim() || !String(row[map.paytime]||'').trim()){ skipped.noPayment++; return; }
+    // Every row of the file is saved. Only rows that pass all the rules below count as a conversion (status 'converted');
+    // the others are saved with the reason in `status`.
     const campaign = (row[map.campaign]||'Unknown').trim();
-    if(isConvExcluded(campaign)){ skipped.surveyOnly++; return; }   // survey-only calling, never a conversion
-    if(isExcludedCampaign(campaign,'queue')) return;      // retention queues are real; RSA campaigns are not
     const rawAgent = String(row[map.agent]||'').trim().toLowerCase();
-    if(isRsaAgent(rawAgent)) return;
+    const flagVal = String(row[map.flag]||'').trim().toLowerCase();
+    let status = 'converted';
+    if(!(flagVal==='1'||flagVal==='true'||flagVal==='yes')) status='not_flagged';                       // Rule 1: conversion flag must be 1
+    else if(!isConnect(row[map.disp])){ status='not_connected'; skipped.notConnected++; }               // Rule 2: connected call
+    else if(!String(row[map.paydate]||'').trim() || !String(row[map.paytime]||'').trim()){ status='no_payment'; skipped.noPayment++; }   // Rule 3: payment date + time
+    else if(isConvExcluded(campaign)){ status='survey_only'; skipped.surveyOnly++; }                    // survey-only calling, never a conversion
+    else if(isExcludedCampaign(campaign,'queue')) status='excluded_campaign';
+    else if(isRsaAgent(rawAgent)) status='rsa';
     const agent = normalizeAgent(row[map.agent]);
     let city = map.city ? (row[map.city]||'').trim() : '';
     city = CITY_CODE[city] || city;
@@ -101,13 +101,14 @@ function processConvRows(rows, map){
     if(type.includes('activ') || type.includes('new')) type='new';
     else if(type.includes('extens') || type.includes('renew')) type='renewal';
     else type='other';
+    const phone = map.phone ? String(row[map.phone]||'').trim() : '';
+    if(status!=='converted'){ kept.push({agent,campaign,city,type,phone,status,raw:rawRow(row)}); return; }
     total++;
     byAgent[agent]=byAgent[agent]||{count:0}; byAgent[agent].count++;
     byCampaign[campaign]=byCampaign[campaign]||{count:0}; byCampaign[campaign].count++;
     if(city){ byCity[city]=byCity[city]||{count:0}; byCity[city].count++; }
     byType[type] = (byType[type]||0)+1;
-    const phone = map.phone ? String(row[map.phone]||'').trim() : '';
-    kept.push({agent,campaign,city,type,phone,raw:rawRow(row)});
+    kept.push({agent,campaign,city,type,phone,status,raw:rawRow(row)});
   });
   return {totalConversions:total, byAgent, byCampaign, byCity, byType, rows:kept, skipped};
 }
@@ -165,7 +166,7 @@ function showConvPreview(daySummaries){
       <div class="kpi"><div class="kpi-label">New (activation)</div><div class="kpi-value">${grandNew.toLocaleString()}</div></div>
       <div class="kpi"><div class="kpi-label">Renewal (extension)</div><div class="kpi-value">${grandRen.toLocaleString()}</div></div>
     </div>
-    <div class="hint" style="margin-bottom:10px;">Rules applied: flag = 1 · connected disposition · payment date and time present.${skipSurvey?` <b>${skipSurvey.toLocaleString()}</b> row(s) from survey-only campaigns (NCR Festive churn, Custom Dials, Unit pricing Survey) are not counted.`:''}${(skipConn||skipPay)?` <b>Not counted:</b> ${skipConn.toLocaleString()} flagged row(s) without a connected disposition, ${skipPay.toLocaleString()} without a payment date/time.`:' Every flagged row passed all three rules.'}</div>
+    <div class="hint" style="margin-bottom:6px;"><b>All ${daySummaries.reduce((a,d)=>a+d.rows.length,0).toLocaleString()} rows of the file are saved</b> (phone and every column). Only the rows that pass the rules below are counted as conversions.</div><div class="hint" style="margin-bottom:10px;">Rules applied: flag = 1 · connected disposition · payment date and time present.${skipSurvey?` <b>${skipSurvey.toLocaleString()}</b> row(s) from survey-only campaigns (NCR Festive churn, Custom Dials, Unit pricing Survey) are not counted.`:''}${(skipConn||skipPay)?` <b>Not counted:</b> ${skipConn.toLocaleString()} flagged row(s) without a connected disposition, ${skipPay.toLocaleString()} without a payment date/time.`:' Every flagged row passed all three rules.'}</div>
     ${multi?`<div class="hint">Per-day breakdown:</div>
     <div style="max-height:260px;overflow:auto;"><table style="margin-bottom:10px;"><thead><tr><th>Date</th><th>Conversions</th><th>New</th><th>Renewal</th><th>Status</th></tr></thead><tbody>${dayRowsHtml}</tbody></table></div>`:''}
     <div id="convOverwriteWarn" style="display:none;color:var(--red);font-size:12.5px;margin-bottom:10px;font-weight:600;"></div>
@@ -198,7 +199,7 @@ function showConvPreview(daySummaries){
           uploaded_at: new Date().toISOString(), uploaded_by: uid
         }, {onConflict:'date'});
         if(upErr) throw upErr;
-        await replaceRows('conversion_rows', summary.date, summary.rows.map((r,n)=>({date:summary.date, n, agent:r.agent, campaign:r.campaign, city:r.city||null, type:r.type||null})));
+        await replaceRows('conversion_rows', summary.date, summary.rows.map((r,n)=>({date:summary.date, n, agent:r.agent, campaign:r.campaign, city:r.city||null, type:r.type||null, status:r.status||'converted'})));
         await replaceRows('conversion_contacts', summary.date, summary.rows.map((r,n)=>({date:summary.date, n, phone:r.phone||null, raw:r.raw||{}})));
         delete convRowsCache[summary.date];
       }

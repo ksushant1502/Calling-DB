@@ -9,7 +9,7 @@ async function renderHome(){
     const P = S.dedupe ? null : prevFor(sec.types, prevP);
     return {sec, S, P};
   });
-  const all = statsFor(CAMPAIGN_TYPES.map(t=>t.id));
+  const all = statsFor(TEAM_TYPES);   // the telecalling team: everything except the RSA desk
   const convRows = conversionDocs.length ? await loadConvRowsForRange() : [];
   const alerts = await buildAlerts(secs, all);
 
@@ -41,7 +41,7 @@ async function renderHome(){
   // 3 · top agents & campaigns
   const hasConv = all.T.conv>0;
   const campTop = all.list.filter(c=>hasConv? c.conv>0 : c.connects>0).sort((a,b)=> hasConv ? b.conv-a.conv : b.connects-a.connects).slice(0,6);
-  const agg = aggregateOverview(null,'all');
+  const agg = aggregateOverview(null, TEAM_TYPES);
   const ag = {};
   Object.entries(agg.agents).forEach(([n,v])=>{ ag[n]={name:n, dials:v.dials, connects:v.connects, conv:0}; });
   convRows.forEach(r=>{ const n=r.agent||'—'; (ag[n]=ag[n]||{name:n,dials:0,connects:0,conv:0}).conv++; });

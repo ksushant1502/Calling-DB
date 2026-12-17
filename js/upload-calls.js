@@ -163,31 +163,34 @@ function processRows(rows, map, defaultLob, defaultCity, source){
   const flagCounts={short_connect:0,misconduct:0,callback:0,form_not_filled:0,hot_convert:0};
 
   rows.forEach(row=>{
-    const campaign=(row[map.campaign]||'Unknown').trim();
-    if(isExcludedCampaign(campaign, source)) return;
+    let campaign=(row[map.campaign]||'Unknown').trim();
+    // Every row is saved. The only rows not saved are Retention QUEUE rows inside the campaign report,
+    // because the same calls come in the separate Retention report and would otherwise be counted twice.
+    if(source==='calls' && QUEUE_NAMES.has(campaign)){ skippedRetention++; return; }
     const rawAgent = map.agent ? String(row[map.agent]||'').trim().toLowerCase() : '';
     const isIncomingCampaign = campaign===INCOMING_CAMPAIGN;
-    if(isIncomingCampaign && !INCOMING_CALLERS[rawAgent]) return;   // incoming calls count only for the city-line callers; the rest is RSA
-    if(isRsaAgent(rawAgent)) return;
-    if(isRsaRow(row)) return;
+    // RSA desk calls (RSA agents, RSA forms/dispositions, Incoming Calls not answered by the city-line callers)
+    // are saved in their own "RSA Desk" section so they don't mix with the telecalling team's numbers.
+    const isRsa = (isIncomingCampaign && !INCOMING_CALLERS[rawAgent]) || isRsaAgent(rawAgent) || isRsaRow(row);
+    const mapped = isIncomingCampaign ? null : lookupLobCity(campaign, row['Custom_Field_1']);
+    if(isRsa) campaign = campaign + ' (RSA desk)';   // own name, so the team's rows of the same campaign stay separate
     const agent = map.agent ? normalizeAgent(row[map.agent]) : 'Unknown';
     const disp = row[map.disposition]||'';
     const callId = map.callid ? String(row[map.callid]||'').trim() : '';
     const talkSec = map.talktime ? parseTalkTime(row[map.talktime]) : 0;
     const phone = map.phone ? String(row[map.phone]||'').trim() : '';
     const notes = map.notes ? String(row[map.notes]||'').trim() : '';
-    const known = isIncomingCampaign ? {lob:'Incoming', city:incomingCity(rawAgent,row)} : lookupLobCity(campaign, row['Custom_Field_1']);
+    const known = isRsa ? {lob:'RSA', city: isIncomingCampaign ? incomingLineCity(row) : (mapped?mapped.city:'')}
+      : isIncomingCampaign ? {lob:'Incoming', city:incomingCity(rawAgent,row)} : mapped;
     if(!known) unmappedCampaigns.add(campaign);
     // priority: per-row LOB/City column  >  known campaign map  >  upload-screen default
-    const lob = map.lobcol && row[map.lobcol] ? String(row[map.lobcol]).trim() : (known ? known.lob : (defaultLob||'Other'));
+    const lob = isRsa ? 'RSA' : map.lobcol && row[map.lobcol] ? String(row[map.lobcol]).trim() : (known ? known.lob : (defaultLob||'Other'));
     const city = map.citycol && row[map.citycol] ? String(row[map.citycol]).trim() : (known ? known.city : (defaultCity||''));
     const form = {};
     // Dialer exports keep all form answers in two cells: Form_Header ("q1,q2,...") and Form_Data ("a1,a2,...")
     const fh = String(row['Form_Header']||'').trim(), fd = String(row['Form_Data']||'').trim();
     if(fh && fd){ const hs=fh.split(',').map(s=>s.trim()), ds=fd.split(',').map(s=>s.trim()); for(let i=0;i<Math.min(hs.length,ds.length);i++) if(ds[i]!=='') form[hs[i]]=ds[i]; }
     map.formcols.forEach(fc=>{ const v=row[fc]; if(v!==undefined && v!==null && String(v).trim()!=='') form[fc]=String(v).trim(); });
-    // Retention QUEUES come only from the separate Retention report; churn / win-back CAMPAIGNS in this file are counted in Retention
-    if(source==='calls' && lob==='Retention' && QUEUE_NAMES.has(campaign)){ skippedRetention++; return; }
     const connected = isConnect(disp);
 
     totalDials++; if(connected) totalConnects++;
@@ -315,7 +318,7 @@ function showPreview(daySummaries){
   }));
   const typeBlock = `<div class="hint">What is in this file (by section):</div>
     <table style="margin-bottom:10px;"><thead><tr><th>Section</th><th>Dials</th><th>Connects</th></tr></thead><tbody>${Object.values(byTypeAgg).sort((a,b)=>b.dials-a.dials).map(x=>`<tr><td>${escapeHtml(x.label)}</td><td>${x.dials.toLocaleString()}</td><td>${x.connects.toLocaleString()}</td></tr>`).join('')}</tbody></table>
-    ${skippedRetention?`<div class="hint">${skippedRetention.toLocaleString()} row(s) of Retention queues were skipped — queues are taken only from the separate Retention report.</div>`:''}`;
+    ${skippedRetention?`<div class="hint">${skippedRetention.toLocaleString()} row(s) of Retention queues were not saved from this file — the same calls come in the separate Retention report, so saving them here would count them twice.</div>`:''}`;
 
   const summaryBlock = multi
     ? `<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">

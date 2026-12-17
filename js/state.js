@@ -33,7 +33,9 @@ const SECTIONS = [
   {id:'city',        label:'City',        title:'City Calling', types:['city'], color:'#c97a00',
    desc:'City operations calling, by city.'},
   {id:'incoming',    label:'Incoming',    title:'Incoming Customer Calls', types:['incoming'], color:'#d4497a',
-   desc:'Calls that customers made to Yulu.'},
+   desc:'Calls that customers made to Yulu, answered by the city-line callers.'},
+  {id:'rsa',         label:'RSA Desk',    title:'RSA Desk', types:['rsa'], color:'#6f8a1f',
+   desc:'Road-side assistance desk calls: RSA agents, RSA forms, and Incoming calls not answered by the city-line callers. Kept separate from the telecalling team.'},
 ];
 const TABS = [
   {id:'home', label:'Home'},
@@ -41,6 +43,7 @@ const TABS = [
   {id:'agents',  label:'Agents', sep:true},
   {id:'uploads', label:'Uploads'},
 ];
+const TEAM_TYPES = CAMPAIGN_TYPES.map(t=>t.id).filter(id=>id!=='rsa');
 function sectionById(id){ return SECTIONS.find(s=>s.id===id); }
 function sectionOfType(typeId){ return SECTIONS.find(s=>s.types.includes(typeId)); }
 function sectionOfLob(lob){ return sectionOfType(campaignTypeOf(lob).id); }

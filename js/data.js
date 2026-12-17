@@ -134,7 +134,7 @@ async function loadConvRowsForDate(date){
   if(convRowsCache[date]) return convRowsCache[date];
   const [raw, contacts] = await Promise.all([ fetchAllRows('conversion_rows', date), hasContacts() ? fetchAllRows('conversion_contacts', date) : Promise.resolve([]) ]);
   const byN = {}; contacts.forEach(c=>{ byN[c.n]=c; });
-  const rows = raw.filter(r=>!isConvExcluded(r.campaign)).map(r=>{ const k=byN[r.n]||{}; return {date:r.date, agent:r.agent, campaign:canonCampaign(r.campaign), city:r.city, type:r.type, phone:k.phone||'', raw:k.raw||null}; });
+  const rows = raw.filter(r=>(!r.status || r.status==='converted') && !isConvExcluded(r.campaign)).map(r=>{ const k=byN[r.n]||{}; return {date:r.date, agent:r.agent, campaign:canonCampaign(r.campaign), city:r.city, type:r.type, phone:k.phone||'', raw:k.raw||null}; });
   convRowsCache[date]=rows; return rows;
 }
 async function loadConvRowsForRange(){
